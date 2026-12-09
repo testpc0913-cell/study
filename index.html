@@ -20,7 +20,7 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 <a class="b" href="vocab.html">🔤 영단어 카드<small>750단어 · 처음 열 때 약 8MB를 받아요</small></a>
 </div>
 <p class="mut">공부 기록은 이 기기의 브라우저 안에 저장돼요. 브라우저 메뉴의 「홈 화면에 추가」를 하면 앱처럼 열려요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
-<p class="mut">판 202612091200</p>
+<p class="mut">판 202612092243</p>
 </main>
 <script>
 
@@ -29,7 +29,14 @@ const AUTH = (() => {
   const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
   const u64 = b => { let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
-  function grabQR() { const hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/); if (hm) { ls.set(KQR, hm[1]); history.replaceState(null, '', location.pathname + location.search); } return ls.get(KQR); }
+  /* 이번에 QR(열쇠 붙은 주소)로 열었나(12-09 사용자 「QR 을 닫으면 바로가기로만 열리게」). 주소의 열쇠는 바로 지우고 「#qr」 로 바꾸며,
+     이 칸의 방문 기록(history.state)에 「QR로 엶」을 남겨 새로 고침해도 QR로 본다. 주소를 아이콘 주소와 다르게 두는 까닭:
+     안드로이드 크롬 바로가기는 주소가 같은 탭이 있으면 그 탭을 앞으로 가져온다. #qr 붙은 주소를 새로 열면(즐겨찾기 등) 기록 표시가 없어 QR 이 아니다. */
+  const hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/), here = location.pathname + location.search;
+  const viaQR = !!hm || (location.hash === '#qr' && !!(history.state && history.state.studyQR));
+  const setURL = (st, h) => { try { history.replaceState(st, '', here + h); } catch (e) {} };
+  if (hm) { ls.set(KQR, hm[1]); setURL({ studyQR: 1 }, '#qr'); }
+  else if (location.hash === '#qr' && !viaQR) setURL(null, '');
   const aes = raw => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
   const open = async (buf, key) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12)));
   async function get(name) { try { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) return null; return new Uint8Array(await r.arrayBuffer()); } catch (e) { return null; } }
@@ -37,16 +44,23 @@ const AUTH = (() => {
     const buf = await get('check.bin'); if (!buf) return 'net';
     try { await open(buf, await aes(raw)); return 'ok'; } catch (e) { return 'bad'; }
   }
-  async function key(box) {
-    if (!(window.crypto && crypto.subtle)) { box.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.'; return null; }
-    const qr = grabQR(), saved = ls.get(KK);
-    if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') return aes(b64u(saved)); ls.del(KK); }
-    if (!qr) { box.innerHTML = '처음 한 번은 받은 QR(또는 링크)로 열어 주세요.'; return null; }
+  async function viaDoor(box, qr, shut) {      /* QR 열쇠로 문(door.bin)을 풀어 앱 열쇠를 받음. 문이 닫혔으면 shut 글 */
     const door = await get('door.bin');
     if (!door) { box.innerHTML = '인터넷에 연결한 뒤 다시 열어 주세요.'; return null; }
-    let raw; try { raw = await open(door, await aes(b64u(qr))); } catch (e) { box.innerHTML = '지금은 새 기기를 받지 않아요.<br>엄마나 아빠에게 말해 주세요.'; return null; }
+    let raw; try { raw = await open(door, await aes(b64u(qr))); } catch (e) { box.innerHTML = shut; return null; }
     if ((await test(raw)) === 'bad') { box.innerHTML = '지금은 열 수 없어요.<br>엄마나 아빠에게 말해 주세요.'; return null; }
-    ls.set(KK, u64(raw)); return aes(raw);
+    ls.set(KK, u64(raw));
+    if (viaQR) setURL(null, '');
+    return aes(raw);
+  }
+  async function key(box) {
+    if (!(window.crypto && crypto.subtle)) { box.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.'; return null; }
+    const saved = ls.get(KK), qr = hm ? hm[1] : ls.get(KQR), NEW = '지금은 새 기기를 받지 않아요.<br>엄마나 아빠에게 말해 주세요.';
+    if (viaQR)      /* QR 로 열면 문이 열려 있을 때만 들어감 — 이미 쓰던 기기도 같다 */
+      return qr ? viaDoor(box, qr, saved ? 'QR은 지금 닫혀 있어요.<br>이 기기는 홈 화면의 아이콘(바로가기)으로 열어 주세요.' : NEW) : (box.innerHTML = NEW, null);
+    if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') return aes(b64u(saved)); ls.del(KK); }
+    if (!qr) { box.innerHTML = '처음 한 번은 받은 QR(또는 링크)로 열어 주세요.'; return null; }
+    return viaDoor(box, qr, NEW);
   }
   return { key, open, forget: () => ls.del(KK) };
 })();

@@ -1,12 +1,16 @@
-/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612091200 */
-const CACHE = 'study-v1';
+/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612092243 */
+const CACHE = 'study-v1', DOOR = new URL('door.bin', self.registration.scope).href;
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  try { await (await caches.open(CACHE)).delete(DOOR); } catch (err) {}      /* 예전에 저장해 둔 문(door.bin)은 지움 */
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', e => {
-  const req = e.request;
+  const req = e.request, key = req.url.split('#')[0].split('?')[0];
   if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
+  if (key === DOOR) return;      /* 문은 늘 인터넷에서 확인 — 저장해 둔 옛 「열림」 문으로 QR 이 열리지 않게(12-09) */
   e.respondWith((async () => {
-    const c = await caches.open(CACHE), key = req.url.split('#')[0].split('?')[0];
+    const c = await caches.open(CACHE);
     try {
       const r = await fetch(req, { cache: 'no-cache' });
       if (r && r.ok && r.type === 'basic') e.waitUntil(c.put(key, r.clone()));
