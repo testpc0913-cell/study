@@ -2,21 +2,21 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#d32f2f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <title>영단어 카드</title>
-<style>body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#fff7ef;display:flex;align-items:center;justify-content:center;min-height:100vh}#m{font-size:20px;color:#555;text-align:center;padding:24px;line-height:1.6}#m a,#m .btn{font-size:18px;margin-top:14px;padding:10px 16px;border-radius:12px;border:1px solid #ddd;background:#fff;color:#333;text-decoration:none;display:inline-block}.pwbox{text-align:center}.pwt{font-size:22px;font-weight:800;margin-bottom:6px}.pws{font-size:15px;color:#777;margin-bottom:14px}#pw{font-size:24px;padding:12px 14px;border:2px solid #ccc;border-radius:14px;width:240px;max-width:80vw;text-align:center}#pwok{font-size:20px;margin:12px 0 0 8px;padding:12px 20px;border:0;border-radius:14px;background:#d32f2f;color:#fff;font-weight:700}#pwmsg{color:#d32f2f;font-size:17px;margin-top:12px;min-height:22px}</style></head>
+<style>body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#fff7ef;display:flex;align-items:center;justify-content:center;min-height:100vh}#m{font-size:20px;color:#555;text-align:center;padding:24px;line-height:1.6}#m a,#m .btn{font-size:18px;margin-top:14px;padding:10px 16px;border-radius:12px;border:1px solid #ddd;background:#fff;color:#333;text-decoration:none;display:inline-block}</style></head>
 <body><div id="m">여는 중…</div>
 <script>
 
 const AUTH = (() => {
-  const KQR = 'study-key-v1', KK = 'study-k2', ITER = 310000;
+  const KQR = 'study-key-v1', KK = 'study-k2';
   const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
   const u64 = b => { let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
   function grabQR() { const hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/); if (hm) { ls.set(KQR, hm[1]); history.replaceState(null, '', location.pathname + location.search); } return ls.get(KQR); }
   const aes = raw => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
   const open = async (buf, key) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12)));
-  async function derive(pw, qr) { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC').trim()), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64u(qr), iterations: ITER, hash: 'SHA-256' }, base, 256)); }
+  async function get(name) { try { const r = await fetch(name, { cache: 'no-cache' }); if (!r.ok) return null; return new Uint8Array(await r.arrayBuffer()); } catch (e) { return null; } }
   async function test(raw) {      /* 'ok' 맞음 · 'bad' 틀림 · 'net' 인터넷 없음(판정 못 함) */
-    let buf; try { const r = await fetch('check.bin', { cache: 'no-cache' }); if (!r.ok) return 'net'; buf = new Uint8Array(await r.arrayBuffer()); } catch (e) { return 'net'; }
+    const buf = await get('check.bin'); if (!buf) return 'net';
     try { await open(buf, await aes(raw)); return 'ok'; } catch (e) { return 'bad'; }
   }
   async function key(box) {
@@ -24,18 +24,11 @@ const AUTH = (() => {
     const qr = grabQR(), saved = ls.get(KK);
     if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') return aes(b64u(saved)); ls.del(KK); }
     if (!qr) { box.innerHTML = '처음 한 번은 받은 QR(또는 링크)로 열어 주세요.'; return null; }
-    return new Promise(done => {
-      box.innerHTML = '<div class="pwbox"><div class="pwt">🔒 비밀번호를 넣어 주세요</div><div class="pws">이 기기에서 처음 한 번만 물어봐요</div><input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="pwok">확인</button><div id="pwmsg"></div></div>';
-      const inp = document.getElementById('pw'), msg = document.getElementById('pwmsg');
-      const go = async () => {
-        if (!inp.value) return; msg.textContent = '확인하는 중…';
-        const raw = await derive(inp.value, qr), t = await test(raw);
-        if (t === 'ok') { ls.set(KK, u64(raw)); done(await aes(raw)); }
-        else if (t === 'net') msg.textContent = '인터넷에 연결한 뒤 다시 해 주세요.';
-        else { msg.textContent = '비밀번호가 맞지 않아요.'; inp.select(); }
-      };
-      document.getElementById('pwok').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); }; inp.focus();
-    });
+    const door = await get('door.bin');
+    if (!door) { box.innerHTML = '인터넷에 연결한 뒤 다시 열어 주세요.'; return null; }
+    let raw; try { raw = await open(door, await aes(b64u(qr))); } catch (e) { box.innerHTML = '지금은 새 기기를 받지 않아요.<br>엄마나 아빠에게 말해 주세요.'; return null; }
+    if ((await test(raw)) === 'bad') { box.innerHTML = '지금은 열 수 없어요.<br>엄마나 아빠에게 말해 주세요.'; return null; }
+    ls.set(KK, u64(raw)); return aes(raw);
   }
   return { key, open, forget: () => ls.del(KK) };
 })();
@@ -58,7 +51,7 @@ const AUTH = (() => {
     const html = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     document.open(); document.write(html); document.close();
   } catch (e) {
-    if (e && e.name === 'OperationError') { AUTH.forget(); m.innerHTML = '비밀번호가 바뀌었어요.<br>다시 열면 비밀번호를 물어봐요.<br><button class="btn" onclick="location.reload()">다시 열기</button>'; }
+    if (e && e.name === 'OperationError') { AUTH.forget(); m.innerHTML = '열쇠가 바뀌었어요.<br>다시 열어 보고, 안 되면 엄마나 아빠에게 말해 주세요.<br><button class="btn" onclick="location.reload()">다시 열기</button>'; }
     else m.innerHTML = '열지 못했어요.<br>' + String((e && e.message) || e) + '<br><button class="btn" onclick="location.reload()">다시 해 보기</button>' + home;
   }
 })();
