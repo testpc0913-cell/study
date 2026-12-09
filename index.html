@@ -8,24 +8,60 @@ main{max-width:640px;margin:0 auto;padding:28px 18px}
 h1{font-size:30px;margin:6px 0 22px}
 a.b{display:block;background:#fff;border-radius:20px;padding:24px 22px;margin:0 0 16px;font-size:26px;font-weight:800;color:#222;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.07)}
 a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px}
-#msg{color:#d32f2f;font-size:17px}
+#gate{font-size:19px;color:#555;margin:10px 0 24px;line-height:1.6}
 .mut{color:#888;font-size:14px;line-height:1.6}
+[hidden]{display:none!important}
+.pwbox{text-align:center}.pwt{font-size:22px;font-weight:800;margin-bottom:6px}.pws{font-size:15px;color:#777;margin-bottom:14px}#pw{font-size:24px;padding:12px 14px;border:2px solid #ccc;border-radius:14px;width:240px;max-width:80vw;text-align:center}#pwok{font-size:20px;margin:12px 0 0 8px;padding:12px 20px;border:0;border-radius:14px;background:#d32f2f;color:#fff;font-weight:700}#pwmsg{color:#d32f2f;font-size:17px;margin-top:12px;min-height:22px}
 </style></head>
 <body><main>
 <h1>📚 공부</h1>
-<a class="b" href="sentence.html">📝 문장 외우기<small>빨간 문장 외워서 쓰기</small></a>
+<div id="gate">확인하는 중…</div>
+<div id="apps" hidden>
+<a class="b" href="sentence.html">📝 문장 외우기<small>문장 외워서 쓰기</small></a>
 <a class="b" href="vocab.html">🔤 영단어 카드<small>750단어 · 처음 열 때 약 8MB를 받아요</small></a>
-<p id="msg"></p>
+</div>
 <p class="mut">공부 기록은 이 기기의 브라우저 안에 저장돼요. 브라우저 메뉴의 「홈 화면에 추가」를 하면 앱처럼 열려요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
-<p class="mut">판 202612091011</p>
+<p class="mut">판 202612091105</p>
 </main>
 <script>
-(() => {
-  const KEYNAME = 'study-key-v1', hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
-  let k = '';
-  try { if (hm) localStorage.setItem(KEYNAME, hm[1]); k = localStorage.getItem(KEYNAME) || ''; } catch (e) {}
-  if (hm) history.replaceState(null, '', location.pathname + location.search);
-  if (!k) document.getElementById('msg').textContent = '처음 한 번은 받은 링크(열쇠가 붙은 주소)로 열어 주세요.';
+
+const AUTH = (() => {
+  const KQR = 'study-key-v1', KK = 'study-k2', ITER = 310000;
+  const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+  const u64 = b => { let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+  function grabQR() { const hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/); if (hm) { ls.set(KQR, hm[1]); history.replaceState(null, '', location.pathname + location.search); } return ls.get(KQR); }
+  const aes = raw => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
+  const open = async (buf, key) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12)));
+  async function derive(pw, qr) { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC').trim()), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64u(qr), iterations: ITER, hash: 'SHA-256' }, base, 256)); }
+  async function test(raw) {      /* 'ok' 맞음 · 'bad' 틀림 · 'net' 인터넷 없음(판정 못 함) */
+    let buf; try { const r = await fetch('check.bin', { cache: 'no-cache' }); if (!r.ok) return 'net'; buf = new Uint8Array(await r.arrayBuffer()); } catch (e) { return 'net'; }
+    try { await open(buf, await aes(raw)); return 'ok'; } catch (e) { return 'bad'; }
+  }
+  async function key(box) {
+    if (!(window.crypto && crypto.subtle)) { box.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.'; return null; }
+    const qr = grabQR(), saved = ls.get(KK);
+    if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') return aes(b64u(saved)); ls.del(KK); }
+    if (!qr) { box.innerHTML = '처음 한 번은 받은 QR(또는 링크)로 열어 주세요.'; return null; }
+    return new Promise(done => {
+      box.innerHTML = '<div class="pwbox"><div class="pwt">🔒 비밀번호를 넣어 주세요</div><div class="pws">이 기기에서 처음 한 번만 물어봐요</div><input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="pwok">확인</button><div id="pwmsg"></div></div>';
+      const inp = document.getElementById('pw'), msg = document.getElementById('pwmsg');
+      const go = async () => {
+        if (!inp.value) return; msg.textContent = '확인하는 중…';
+        const raw = await derive(inp.value, qr), t = await test(raw);
+        if (t === 'ok') { ls.set(KK, u64(raw)); done(await aes(raw)); }
+        else if (t === 'net') msg.textContent = '인터넷에 연결한 뒤 다시 해 주세요.';
+        else { msg.textContent = '비밀번호가 맞지 않아요.'; inp.select(); }
+      };
+      document.getElementById('pwok').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); }; inp.focus();
+    });
+  }
+  return { key, open, forget: () => ls.del(KK) };
+})();
+
+(async () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const gate = document.getElementById('gate'), key = await AUTH.key(gate);
+  if (key) { gate.hidden = true; document.getElementById('apps').hidden = false; }
 })();
 </script></body></html>
