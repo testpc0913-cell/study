@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#d32f2f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>공부</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#fff7ef;color:#222}
+main{max-width:640px;margin:0 auto;padding:28px 18px}
+h1{font-size:30px;margin:6px 0 22px}
+a.b{display:block;background:#fff;border-radius:20px;padding:24px 22px;margin:0 0 16px;font-size:26px;font-weight:800;color:#222;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.07)}
+a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px}
+#msg{color:#d32f2f;font-size:17px}
+.mut{color:#888;font-size:14px;line-height:1.6}
+</style></head>
+<body><main>
+<h1>📚 공부</h1>
+<a class="b" href="sentence.html">📝 문장 외우기<small>빨간 문장 외워서 쓰기</small></a>
+<a class="b" href="vocab.html">🔤 영단어 카드<small>750단어 · 처음 열 때 약 8MB를 받아요</small></a>
+<p id="msg"></p>
+<p class="mut">공부 기록은 이 기기의 브라우저 안에 저장돼요. 브라우저 메뉴의 「홈 화면에 추가」를 하면 앱처럼 열려요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
+<p class="mut">판 202612091011</p>
+</main>
+<script>
+(() => {
+  const KEYNAME = 'study-key-v1', hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+  let k = '';
+  try { if (hm) localStorage.setItem(KEYNAME, hm[1]); k = localStorage.getItem(KEYNAME) || ''; } catch (e) {}
+  if (hm) history.replaceState(null, '', location.pathname + location.search);
+  if (!k) document.getElementById('msg').textContent = '처음 한 번은 받은 링크(열쇠가 붙은 주소)로 열어 주세요.';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script></body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#d32f2f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>문장 외우기</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#fff7ef;display:flex;align-items:center;justify-content:center;min-height:100vh}#m{font-size:20px;color:#555;text-align:center;padding:24px;line-height:1.6}#m a,#m button{font-size:18px;margin-top:14px;padding:10px 16px;border-radius:12px;border:1px solid #ddd;background:#fff;color:#333;text-decoration:none;display:inline-block}</style></head>
+<body><div id="m">불러오는 중…</div>
+<script>
+(async () => {
+  const KEYNAME = 'study-key-v1', m = document.getElementById('m');
+  const hm = location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+  let k = hm ? hm[1] : '';
+  try { if (k) localStorage.setItem(KEYNAME, k); else k = localStorage.getItem(KEYNAME) || ''; } catch (e) {}
+  if (hm) history.replaceState(null, '', location.pathname + location.search);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const home = '<br><a href="./">처음 화면으로</a>';
+  if (!k) { m.innerHTML = '처음 한 번은 받은 링크(열쇠가 붙은 주소)로 열어 주세요.'; return; }
+  if (!(window.crypto && crypto.subtle && window.DecompressionStream)) { m.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.' + home; return; }
+  try {
+    const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', b64u(k), { name: 'AES-GCM' }, false, ['decrypt']);
+    const r = await fetch('sentence.bin', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('파일을 받지 못했어요 (' + r.status + ')');
+    const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const x = await rd.read(); if (x.done) break; parts.push(x.value); got += x.value.length; if (total > 200000) m.textContent = '불러오는 중… ' + Math.min(99, Math.round(100 * got / total)) + '%'; }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    m.textContent = '여는 중…';
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12));
+    const html = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    m.innerHTML = '열지 못했어요.<br>' + (e && e.name === 'OperationError' ? '열쇠가 맞지 않아요. 받은 링크로 다시 열어 주세요.' : String((e && e.message) || e)) + '<br><button onclick="location.reload()">다시 해 보기</button>' + home;
+  }
+})();
+</script></body></html>
