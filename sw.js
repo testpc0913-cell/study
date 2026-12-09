@@ -1,4 +1,4 @@
-/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612091111 */
+/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612091134 */
 const CACHE = 'study-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
