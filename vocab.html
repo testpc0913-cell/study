@@ -33,18 +33,20 @@ const AUTH = (() => {
     if ((await test(raw)) === 'bad') { box.innerHTML = '지금은 열 수 없어요.<br>엄마나 아빠에게 말해 주세요.'; return null; }
     ls.set(KK, u64(raw));
     if (viaQR) setURL(null, '');
-    return aes(raw);
+    keep(); return aes(raw);
   }
+  /* 브라우저에 「이 사이트 기록은 지우지 말고 보관」 요청(12-13 사용자 「해당 탭에 기록이 남게」) — 크롬은 묻지 않고 스스로 정함 */
+  function keep() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }
   async function key(box) {
     if (!(window.crypto && crypto.subtle)) { box.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.'; return null; }
     const saved = ls.get(KK), qr = hm ? hm[1] : ls.get(KQR), NEW = '지금은 새 기기를 받지 않아요.<br>엄마나 아빠에게 말해 주세요.';
     if (viaQR)      /* QR 로 열면 문이 열려 있을 때만 들어감 — 이미 쓰던 기기도 같다 */
       return qr ? viaDoor(box, qr, saved ? 'QR은 지금 닫혀 있어요.<br>이 기기는 홈 화면의 아이콘(바로가기)으로 열어 주세요.' : NEW) : (box.innerHTML = NEW, null);
-    if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') return aes(b64u(saved)); ls.del(KK); }
+    if (saved) { const t = await test(b64u(saved)); if (t !== 'bad') { keep(); return aes(b64u(saved)); } ls.del(KK); }
     if (!qr) { box.innerHTML = '처음 한 번은 받은 QR(또는 링크)로 열어 주세요.'; return null; }
     return viaDoor(box, qr, NEW);
   }
-  return { key, open, forget: () => ls.del(KK) };
+  return { key, open, forget: () => ls.del(KK), has: () => !!ls.get(KK) };
 })();
 
 (async () => {
