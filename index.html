@@ -13,6 +13,11 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 #instBtn{display:block;width:100%;font-size:24px;font-weight:800;padding:18px 12px;border:0;border-radius:16px;background:#d32f2f;color:#fff;cursor:pointer;font-family:inherit}
 #instMsg{font-size:16px;color:#444;line-height:1.6;margin:12px 0 0}
 #instBtn[hidden]+#instMsg{margin-top:0}
+#bk{background:#fff;border-radius:16px;padding:12px 16px;margin:4px 0 16px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+#bk summary{font-size:17px;font-weight:700;cursor:pointer;padding:4px 0}
+.bkrow{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
+.bkb{font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid #ddd;background:#fff;color:#333;cursor:pointer;font-family:inherit;display:inline-block}
+#bkMsg{font-size:15px;color:#333;line-height:1.6;margin:8px 0 0}
 .mut{color:#888;font-size:14px;line-height:1.6}
 [hidden]{display:none!important}
 </style></head>
@@ -24,8 +29,16 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 <a class="b" href="sentence.html">📝 문장 외우기<small>문장 외워서 쓰기</small></a>
 <a class="b" href="vocab.html">🔤 영단어 카드<small>750단어 · 처음 열 때 약 8MB를 받아요</small></a>
 </div>
-<p class="mut">공부 기록은 이 기기 안(이 브라우저가 맡아 두는 칸)에 저장돼요. 인터넷에는 올라가지 않아요. 브라우저의 「인터넷 사용 기록 삭제」에서 「쿠키 및 사이트 데이터」를 지우면 기록도 지워지니, 가끔 앱 안의 「기록 파일 저장」으로 보관해 두세요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
-<p class="mut">판 202612131109</p>
+<details id="bk" hidden><summary>🗂 기록 보관·되살리기 <span class="mut">(엄마·아빠용)</span></summary>
+<p id="bkLast" class="mut"></p>
+<div class="bkrow"><button id="bkSave" class="bkb" type="button">💾 지금 기록 파일 저장</button><label class="bkb">📂 기록 파일로 되살리기<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
+<button id="bkUndo" class="bkb" type="button" hidden>↩ 되살리기 전으로 되돌리기</button>
+<p id="bkMsg"></p>
+<p class="mut">공부를 마치면(연습 끝·시험 결과 화면) 앱마다 하루 한 번, 두 앱 기록이 파일 하나(공부기록_날짜-시각.json)로 이 기기의 「내 파일 → 다운로드」에 저절로 저장돼요. 크롬 기록을 지우거나 크롬을 다시 설치했을 때는 QR로 다시 연 뒤 여기서 「기록 파일로 되살리기」로 가장 최근 파일을 고르면 그대로 이어져요. 가장 최근 파일 하나만 있으면 되니 옛 파일은 지워도 돼요.</p>
+<p id="bkFs" class="mut"></p>
+</details>
+<p class="mut">공부 기록은 이 기기 안(이 브라우저가 맡아 두는 칸)에 저장되고, 공부를 마칠 때 하루 한 번 「다운로드」 폴더에도 기록 파일로 남아요. 인터넷에는 올라가지 않아요. 브라우저에서 「쿠키 및 사이트 데이터」를 지우면 브라우저 안 기록은 지워지니, 그때는 「기록 보관·되살리기」에서 파일로 되살리세요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
+<p class="mut">판 202612131153</p>
 </main>
 <script>
 
@@ -72,6 +85,84 @@ const AUTH = (() => {
   return { key, open, forget: () => ls.del(KK), has: () => !!ls.get(KK) };
 })();
 
+
+/* 자동 기록 파일(12-13 사용자 「(추천) 자동 기록 파일 진행하자」).
+   공부를 마치면(문장: 「오늘 연습 끝」·모의시험 점수 / 영단어: 연습 끝·모의시험 결과) 앱마다 하루 한 번,
+   두 앱 기록(soheeSentence_v1·soheeVocab_v1)을 파일 하나로 이 기기의 「다운로드」 폴더에 내려받아 둔다.
+   크롬 데이터를 지우거나 크롬을 다시 설치해도 파일은 남는다 → 첫 화면 「기록 보관·되살리기」에서 되살림.
+   웹 페이지는 기기 파일에 혼자 쓸 수 없어 내려받기로만 남긴다(같은 이름이면 크롬이 다시 받을지 물어서 이름에 초까지 넣음).
+   파일에 열쇠(study-k2·study-key-v1)는 넣지 않는다. */
+const STUDYFILE = (() => {
+  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1'], SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
+  const p2 = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const hm = d => ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const state = () => { try { const o = JSON.parse(get(SK) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  const collect = () => { const o = {}; KEYS.forEach(k => { o[k] = get(k); }); return o; };
+  const has = d => KEYS.some(k => !!d[k]);
+  const sig = d => { const s = JSON.stringify(d); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16) + ':' + s.length; };
+  function fileOut(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    (document.body || document.documentElement).appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 5000);
+  }
+  function save(why, app) {      /* 지금 두 앱 기록을 파일 하나로 내려받기 — 돌려주는 값: 파일 이름(기록이 없으면 '') */
+    const d = collect(); if (!has(d)) return '';
+    const now = new Date(), name = '공부기록_' + ymd(now).replace(/-/g, '') + '-' + p2(now.getHours()) + p2(now.getMinutes()) + p2(now.getSeconds()) + '.json';
+    fileOut(JSON.stringify({ type: TYPE, v: 1, at: hm(now), why, data: d }), name);
+    const st = state(); st.sig = sig(d); st.last = { at: hm(now), name, why };
+    if (app) { st.day = st.day || {}; st.day[app] = ymd(now); }
+    put(SK, JSON.stringify(st));
+    return name;
+  }
+  function toast(msg) {
+    try {
+      const t = document.createElement('div'); t.id = 'studyToast'; t.setAttribute('role', 'status'); t.textContent = msg;
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:rgba(30,30,30,.92);color:#fff;padding:12px 18px;border-radius:14px;font:600 16px/1.45 system-ui,sans-serif;max-width:90vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+      document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
+    } catch (e) {}
+  }
+  function watch(app) {      /* 앱 화면: 「끝」 화면이 새로 그려지면 그 앱은 하루 한 번 저장 */
+    const seen = new WeakSet(), SEL = app === 'vocab' ? '#card .done' : '#v-prac .good, #v-mock .score';
+    const isEnd = el => app === 'vocab' || el.classList.contains('score') || el.textContent.indexOf('오늘 연습 끝') >= 0;
+    const check = () => {
+      let hit = false;
+      document.querySelectorAll(SEL).forEach(el => { if (!seen.has(el)) { seen.add(el); if (isEnd(el)) hit = true; } });
+      if (!hit) return;
+      const st = state(), t = ymd(new Date()), d = collect();
+      if ((st.day || {})[app] === t || !has(d)) return;      /* 이 앱은 오늘 이미 보관함 */
+      if (st.sig === sig(d)) return;      /* 지난 파일과 같음 — 오늘 표시는 하지 않음(그날 나중에 기록이 바뀐 끝 화면에서 저장) */
+      if (save('auto', app)) toast('💾 오늘 공부 기록을 이 기기의 「다운로드」 폴더에 보관했어요');
+    };
+    check();
+    try { new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  }
+  function read(text) {      /* 되살릴 파일 읽기 — 틀린 파일이면 알림 글을 던짐 */
+    let o = null; try { o = JSON.parse(text); } catch (e) {}
+    if (!o || o.type !== TYPE || !o.data || typeof o.data !== 'object') throw new Error('이 파일은 「공부」 기록 파일이 아니에요.');
+    const data = {}; let n = 0;
+    KEYS.forEach(k => { const v = o.data[k]; if (typeof v === 'string' && v) { try { JSON.parse(v); } catch (e) { throw new Error('파일 안의 기록이 망가져 있어요.'); } data[k] = v; n++; } });
+    if (!n) throw new Error('파일 안에 공부 기록이 없어요.');
+    return { at: String(o.at || ''), data };
+  }
+  function restore(f) {      /* 지금 기록은 되돌리기 칸에 맡기고 파일 기록으로 바꿈 — 돌려주는 값: 되돌리기 칸에 맡겼나 */
+    const cur = collect(), kept = put(UK, JSON.stringify({ at: hm(new Date()), data: cur }));
+    if (!Object.keys(f.data).every(k => put(k, f.data[k]))) { KEYS.forEach(k => put(k, cur[k])); throw new Error('저장 공간이 모자라 되살리지 못했어요.'); }
+    const st = state(); st.sig = sig(collect()); put(SK, JSON.stringify(st));
+    return kept;
+  }
+  function undo() {
+    let u = null; try { u = JSON.parse(get(UK) || 'null'); } catch (e) {}
+    if (!u || !u.data) return false;
+    KEYS.forEach(k => put(k, u.data[k] === undefined ? null : u.data[k])); put(UK, null);
+    return true;
+  }
+  return { save, watch, state, read, restore, undo, hasUndo: () => !!get(UK) };
+})();
+
 /* 앱으로 설치(12-13 사용자 「qr 을 열면 앱설치가 되고, 바탕화면 아이콘을 눌러서 들어가고, 해당 탭에 기록이 남게」).
    웹 페이지가 혼자 설치할 수는 없다 — 브라우저가 설치를 허락하면(beforeinstallprompt) 단추 하나로 설치 창을 띄우고, 아니면 메뉴 안내.
    이미 아이콘(앱)으로 열었으면 칸을 숨긴다. 문 닫혀 QR 이 거절돼도 이미 연 기기면 칸을 보여 아이콘을 만들 수 있게 한다. */
@@ -94,10 +185,35 @@ const INST = (() => {
   };
   return { show: () => { if (isApp()) return; box.hidden = false; paint(); } };
 })();
+/* 기록 보관·되살리기(12-13 자동 기록 파일) — 열쇠가 맞는 기기에서만 보임 */
+const BK = (() => {
+  const $ = id => document.getElementById(id), box = $('bk'), last = $('bkLast'), msg = $('bkMsg'), undo = $('bkUndo'), file = $('bkFile');
+  const paint = () => {
+    const s = STUDYFILE.state().last;
+    last.textContent = s ? '마지막 보관: ' + s.at + ' · ' + s.name + (s.why === 'auto' ? ' (저절로)' : '') : '아직 보관한 파일이 없어요. 공부를 마치면 저절로 저장돼요.';
+    undo.hidden = !STUDYFILE.hasUndo();
+  };
+  $('bkSave').onclick = () => { const n = STUDYFILE.save('manual'); msg.textContent = n ? '✅ 「다운로드」 폴더에 저장했어요: ' + n : '아직 공부 기록이 없어요.'; paint(); };
+  file.onchange = async () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    try {
+      const r = STUDYFILE.read(await f.text()); file.value = '';
+      if (!confirm('이 기기의 지금 공부 기록을 파일(' + (r.at || f.name) + ')의 기록으로 바꿀까요?\n바꾸기 전 기록은 「되돌리기」로 살릴 수 있어요.')) return;
+      const kept = STUDYFILE.restore(r);
+      msg.textContent = '✅ 되살렸어요(' + (r.at || f.name) + ' 기록). 앱을 열면 그대로 이어져요.' + (kept ? '' : ' (저장 공간이 모자라 되돌리기는 못 해요)');
+    } catch (e) { file.value = ''; msg.textContent = '⚠️ ' + ((e && e.message) || e); }
+    paint();
+  };
+  undo.onclick = () => { if (!confirm('되살리기 전 기록으로 되돌릴까요?')) return; msg.textContent = STUDYFILE.undo() ? '↩ 되돌렸어요.' : '되돌릴 기록이 없어요.'; paint(); };
+  return { show: () => {
+    box.hidden = false; paint();
+    $('bkFs').textContent = '(참고: 이 브라우저의 「파일 하나에 덮어쓰기」 기능 — ' + ('showSaveFilePicker' in window ? '있음' : '없음') + ')';
+  } };
+})();
 (async () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const gate = document.getElementById('gate'), key = await AUTH.key(gate);
-  if (key) { gate.hidden = true; document.getElementById('apps').hidden = false; }
+  if (key) { gate.hidden = true; document.getElementById('apps').hidden = false; BK.show(); }
   if (key || AUTH.has()) INST.show();
 })();
 </script></body></html>
