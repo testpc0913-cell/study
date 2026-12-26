@@ -57,7 +57,7 @@ const AUTH = (() => {
    웹 페이지는 기기 파일에 혼자 쓸 수 없어 내려받기로만 남긴다(같은 이름이면 크롬이 다시 받을지 물어서 이름에 초까지 넣음).
    파일에 열쇠(study-k2·study-key-v1)는 넣지 않는다. */
 const STUDYFILE = (() => {
-  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1'], SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
+  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1', 'soheeStory_v1'], SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
   const p2 = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const hm = d => ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
@@ -90,8 +90,8 @@ const STUDYFILE = (() => {
     } catch (e) {}
   }
   function watch(app) {      /* 앱 화면: 「끝」 화면이 새로 그려지면 그 앱은 하루 한 번 저장 */
-    const seen = new WeakSet(), SEL = app === 'vocab' ? '#card .done' : '#v-prac .good, #v-mock .score';
-    const isEnd = el => app === 'vocab' || el.classList.contains('score') || el.textContent.indexOf('오늘 연습 끝') >= 0;
+    const seen = new WeakSet(), SEL = app === 'vocab' ? '#card .done' : app === 'story' ? '#v-home #back' : '#v-prac .good, #v-mock .score';      /* 영어 동화: 「공부 고르기」 단추는 끝 화면에만 있음 */
+    const isEnd = el => app === 'vocab' || app === 'story' || el.classList.contains('score') || el.textContent.indexOf('오늘 연습 끝') >= 0;
     const check = () => {
       let hit = false;
       document.querySelectorAll(SEL).forEach(el => { if (!seen.has(el)) { seen.add(el); if (isEnd(el)) hit = true; } });
@@ -121,7 +121,7 @@ const STUDYFILE = (() => {
   function undo() {
     let u = null; try { u = JSON.parse(get(UK) || 'null'); } catch (e) {}
     if (!u || !u.data) return false;
-    KEYS.forEach(k => put(k, u.data[k] === undefined ? null : u.data[k])); put(UK, null);
+    KEYS.forEach(k => { if (k in u.data) put(k, u.data[k]); }); put(UK, null);
     return true;
   }
   return { save, watch, state, read, restore, undo, hasUndo: () => !!get(UK) };
