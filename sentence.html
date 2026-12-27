@@ -1,4 +1,5 @@
 <!doctype html>
+<!--study-loader-2-->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#d32f2f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <title>문장 외우기</title>
@@ -57,7 +58,7 @@ const AUTH = (() => {
    웹 페이지는 기기 파일에 혼자 쓸 수 없어 내려받기로만 남긴다(같은 이름이면 크롬이 다시 받을지 물어서 이름에 초까지 넣음).
    파일에 열쇠(study-k2·study-key-v1)는 넣지 않는다. */
 const STUDYFILE = (() => {
-  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1', 'soheeStory_v1'], SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
+  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1', 'soheeStory_v1'], RUN = { soheeSentence_v1: 'soheeSentenceRun_v1', soheeVocab_v1: 'soheeVocabRun_v1' }, SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
   const p2 = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const hm = d => ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
@@ -76,7 +77,7 @@ const STUDYFILE = (() => {
   function save(why, app) {      /* 지금 두 앱 기록을 파일 하나로 내려받기 — 돌려주는 값: 파일 이름(기록이 없으면 '') */
     const d = collect(); if (!has(d)) return '';
     const now = new Date(), name = '공부기록_' + ymd(now).replace(/-/g, '') + '-' + p2(now.getHours()) + p2(now.getMinutes()) + p2(now.getSeconds()) + '.json';
-    fileOut(JSON.stringify({ type: TYPE, v: 1, at: hm(now), why, data: d }), name);
+    fileOut(JSON.stringify({ type: TYPE, v: 1, at: hm(now), why, data: d, run: runs() }), name);      /* run = 하던 문제에 쓰던 글자·본 도움·모의시험에 쓴 답 */
     const st = state(); st.sig = sig(d); st.last = { at: hm(now), name, why };
     if (app) { st.day = st.day || {}; st.day[app] = ymd(now); }
     put(SK, JSON.stringify(st));
@@ -95,7 +96,7 @@ const STUDYFILE = (() => {
     const check = () => {
       let hit = false;
       document.querySelectorAll(SEL).forEach(el => { if (!seen.has(el)) { seen.add(el); if (isEnd(el)) hit = true; } });
-      if (!hit) return;
+      if (!hit || window.STUDY_OK === false) return;      /* 점수를 기기에 못 적었으면 옛 기록으로 오늘 치를 만들지 않음 */
       const st = state(), t = ymd(new Date()), d = collect();
       if ((st.day || {})[app] === t || !has(d)) return;      /* 이 앱은 오늘 이미 보관함 */
       if (st.sig === sig(d)) return;      /* 지난 파일과 같음 — 오늘 표시는 하지 않음(그날 나중에 기록이 바뀐 끝 화면에서 저장) */
@@ -108,21 +109,33 @@ const STUDYFILE = (() => {
     let o = null; try { o = JSON.parse(text); } catch (e) {}
     if (!o || o.type !== TYPE || !o.data || typeof o.data !== 'object') throw new Error('이 파일은 「공부」 기록 파일이 아니에요.');
     const data = {}; let n = 0;
-    KEYS.forEach(k => { const v = o.data[k]; if (typeof v === 'string' && v) { try { JSON.parse(v); } catch (e) { throw new Error('파일 안의 기록이 망가져 있어요.'); } data[k] = v; n++; } });
+    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), APP = { soheeSentence_v1: 'soheeSentence', soheeStory_v1: 'soheeStory' };
+    KEYS.forEach(k => { const v = o.data[k]; if (typeof v === 'string' && v) { let x = null; try { x = JSON.parse(v); } catch (e) {} if (!ob(x) || x.app !== APP[k] || (k !== 'soheeStory_v1' && !ob(x.cards))) throw new Error('파일 안의 기록이 망가져 있어요.'); data[k] = v; n++; } });
+    const run = {}; Object.keys(RUN).forEach(k => { const v = ob(o.run) && k in data ? o.run[k] : null; if (typeof v === 'string') { try { if (ob(JSON.parse(v))) run[k] = v; } catch (e) {} } });
     if (!n) throw new Error('파일 안에 공부 기록이 없어요.');
-    return { at: String(o.at || ''), data };
+    return { at: String(o.at || ''), data, run };
   }
-  function restore(f) {      /* 지금 기록은 되돌리기 칸에 맡기고 파일 기록으로 바꿈 — 돌려주는 값: 되돌리기 칸에 맡겼나 */
-    const cur = collect(), kept = put(UK, JSON.stringify({ at: hm(new Date()), data: cur }));
-    if (!Object.keys(f.data).every(k => put(k, f.data[k]))) { KEYS.forEach(k => put(k, cur[k])); throw new Error('저장 공간이 모자라 되살리지 못했어요.'); }
+  const runs = () => { const o = {}; Object.keys(RUN).forEach(k => { o[k] = get(RUN[k]); }); return o; };
+  function swap(data, run) {      /* 기록을 바꿀 때 그 앱의 「하던 곳」도 함께(옛 기록에 지금 하던 시험이 섞이지 않게). 하나라도 안 되면 모두 원래대로 */
+    const cur = collect(), cr = runs(), ks = KEYS.filter(k => k in data);
+    if (ks.every(k => put(k, data[k]) && (!RUN[k] || put(RUN[k], run[k])))) return true;
+    /* 먼저 지우지 않고 달라진 칸만 되돌려 씀(다시 쓰기도 안 되는 때에 원래 기록까지 없어지지 않게) — 줄어드는 것부터 들어가게 여러 번 */
+    for (let n = 0; n <= ks.length; n++) ks.forEach(k => { if (get(k) !== cur[k]) put(k, cur[k]); if (RUN[k] && get(RUN[k]) !== cr[k]) put(RUN[k], cr[k]); });
+    return false;
+  }
+  function restore(f) {      /* 지금 기록은 되돌리기 칸에 맡기고 파일 기록으로 바꿈 — 맡기지 못하면 바꾸지 않음 */
+    const old = get(UK);
+    const was = collect(); KEYS.forEach(k => { if (!(k in f.data)) delete was[k]; });      /* 되돌릴 때 파일에 없던 앱의 새 공부까지 돌아가지 않게, 바꿀 앱만 맡김 */
+    if (!put(UK, JSON.stringify({ at: hm(new Date()), data: was, run: runs() }))) throw new Error('저장 공간이 모자라 지금 기록을 맡겨 두지 못했어요. 그래서 바꾸지 않았어요.');
+    if (!swap(f.data, f.run || {})) { put(UK, old); throw new Error('저장 공간이 모자라 되살리지 못했어요. 지금 기록은 그대로예요.'); }
     const st = state(); st.sig = sig(collect()); put(SK, JSON.stringify(st));
-    return kept;
+    return true;
   }
   function undo() {
     let u = null; try { u = JSON.parse(get(UK) || 'null'); } catch (e) {}
-    if (!u || !u.data) return false;
-    KEYS.forEach(k => { if (k in u.data) put(k, u.data[k]); }); put(UK, null);
-    return true;
+    if (!u || !u.data) return '';
+    if (!swap(u.data, u.run || {})) return 'full';      /* 못 되돌렸으면 맡겨 둔 기록을 지우지 않음 */
+    put(UK, null); return 'ok';
   }
   return { save, watch, state, read, restore, undo, hasUndo: () => !!get(UK) };
 })();
@@ -132,10 +145,12 @@ const REOPEN = (() => {
   const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html']];
   const js = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const type = () => { try { return performance.getEntriesByType('navigation')[0].type; } catch (e) { return ''; } };
-  const live = min => RUNS.map(([k, page]) => { const o = js(k); return { page, at: o && +o.at || 0 }; }).filter(x => x.at && Date.now() - x.at < min * 60e3).sort((a, b) => b.at - a.at)[0] || null;
+  const live = min => RUNS.map(([k, page]) => { const o = js(k); return { page, at: o && +o.at || 0 }; }).filter(x => x.at && Date.now() - x.at < min * 60e3 && x.at < Date.now() + 60e3).sort((a, b) => b.at - a.at)[0] || null;
   const list = () => { const a = js(LK); return Array.isArray(a) ? a : []; };
   const log = go => { try { const r = live(180); localStorage.setItem(LK, JSON.stringify(list().concat([{ t: Date.now(), p: location.pathname.split('/').pop() || 'index.html', y: type(), d: document.wasDiscarded ? 1 : 0, r: r ? r.page : '', g: go ? 1 : 0 }]).slice(-30))); } catch (e) {} };
-  return { live, list, log, type };
+  /* 앱이 정말 하던 문제까지 되살렸을 때 앱이 부름 — 첫 화면이 「하던 앱으로 보냄」과 구분 */
+  const done = () => { try { const a = list(), x = a[a.length - 1]; if (x && x.p === (location.pathname.split('/').pop() || 'index.html')) { x.k = 1; localStorage.setItem(LK, JSON.stringify(a)); } } catch (e) {} };
+  return { live, list, log, type, done };
 })();
 
 (async () => {
@@ -155,6 +170,11 @@ const REOPEN = (() => {
     m.textContent = '여는 중…';
     const pt = await AUTH.open(buf, key);
     const html = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    /* 이 기기에서 이미 새 판으로 공부했는데 기기에 저장된 옛 판이 열리려 하면(새 판을 저장하지 못한 채 인터넷이 끊긴 때) 멈춤 — 옛 판이 새 기록을 덮어쓰지 않게 */
+    const VK = 'studyAppVer_v1', ver = +(html.slice(-60).match(/<!--study-build (\d+)-->/) || [0, 0])[1]; let seen = {}; try { seen = JSON.parse(localStorage.getItem(VK) || '{}') || {}; } catch (e) {}
+    const newer = !ver && /"run":/.test(localStorage.getItem({ sentence: 'soheeSentence_v1', vocab: 'soheeVocab_v1' }['sentence'] || '') || '');      /* 판 번호를 못 적었어도, 새 모양 기록이 있으면 표시 없는 옛 판은 열지 않음 */
+    if (newer || ver < (+seen['sentence'] || 0)) { m.innerHTML = '새 판이 이 기기에 아직 저장되지 않았어요.<br>인터넷에 연결한 뒤 다시 열어 주세요.<br><button class="btn" onclick="location.reload()">다시 열기</button>' + home; return; }
+    try { seen['sentence'] = ver; localStorage.setItem(VK, JSON.stringify(seen)); } catch (e) {}
     document.open(); document.write(html); document.close();
     try { STUDYFILE.watch('sentence'); } catch (e) {}      /* 12-13 자동 기록 파일 — 앱 「끝」 화면 지켜보기 */
   } catch (e) {
