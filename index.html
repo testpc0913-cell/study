@@ -37,9 +37,10 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 <p id="bkMsg"></p>
 <p class="mut">공부를 마치면(연습 끝·시험 결과 화면) 앱마다 하루 한 번, 모든 앱의 기록이 파일 하나(공부기록_날짜-시각.json)로 이 기기의 「내 파일 → 다운로드」에 저절로 저장돼요. 크롬 기록을 지우거나 크롬을 다시 설치했을 때는 QR로 다시 연 뒤 여기서 「기록 파일로 되살리기」로 가장 최근 파일을 고르면 그대로 이어져요. 가장 최근 파일 하나만 있으면 되니 옛 파일은 지워도 돼요.</p>
 <p id="bkFs" class="mut"></p>
+<p id="bkRe" class="mut"></p>
 </details>
 <p class="mut">공부 기록은 이 기기 안(이 브라우저가 맡아 두는 칸)에 저장되고, 공부를 마칠 때 하루 한 번 「다운로드」 폴더에도 기록 파일로 남아요. 인터넷에는 올라가지 않아요. 브라우저에서 「쿠키 및 사이트 데이터」를 지우면 브라우저 안 기록은 지워지니, 그때는 「기록 보관·되살리기」에서 파일로 되살리세요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
-<p class="mut">판 202612280027</p>
+<p class="mut">판 202612280043</p>
 </main>
 <script>
 
@@ -163,6 +164,17 @@ const STUDYFILE = (() => {
   }
   return { save, watch, state, read, restore, undo, hasUndo: () => !!get(UK) };
 })();
+/* 화면이 다시 열린 기록(12-28 사용자 「블루투스를 연결하고 해제할때 실제로 끈겨.」) — 언제·어느 쪽이·어떻게 열렸고 하던 것이 있었는지 마지막 30번만
+   이 기기에 적어 첫 화면 「기록 보관·되살리기」 맨 아래에 보여 준다. 기록 파일에는 안 들어가고 밖으로 보내지 않는다. */
+const REOPEN = (() => {
+  const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html']];
+  const js = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const type = () => { try { return performance.getEntriesByType('navigation')[0].type; } catch (e) { return ''; } };
+  const live = min => RUNS.map(([k, page]) => { const o = js(k); return { page, at: o && +o.at || 0 }; }).filter(x => x.at && Date.now() - x.at < min * 60e3).sort((a, b) => b.at - a.at)[0] || null;
+  const list = () => { const a = js(LK); return Array.isArray(a) ? a : []; };
+  const log = go => { try { const r = live(180); localStorage.setItem(LK, JSON.stringify(list().concat([{ t: Date.now(), p: location.pathname.split('/').pop() || 'index.html', y: type(), d: document.wasDiscarded ? 1 : 0, r: r ? r.page : '', g: go ? 1 : 0 }]).slice(-30))); } catch (e) {} };
+  return { live, list, log, type };
+})();
 
 /* 앱으로 설치(12-13 사용자 「qr 을 열면 앱설치가 되고, 바탕화면 아이콘을 눌러서 들어가고, 해당 탭에 기록이 남게」).
    웹 페이지가 혼자 설치할 수는 없다 — 브라우저가 설치를 허락하면(beforeinstallprompt) 단추 하나로 설치 창을 띄우고, 아니면 메뉴 안내.
@@ -208,11 +220,17 @@ const BK = (() => {
   undo.onclick = () => { if (!confirm('되살리기 전 기록으로 되돌릴까요?')) return; msg.textContent = STUDYFILE.undo() ? '↩ 되돌렸어요.' : '되돌릴 기록이 없어요.'; paint(); };
   return { show: () => {
     box.hidden = false; paint();
+    const N = { 'sentence.html': '문장', 'vocab.html': '영단어', 'story.html': '동화', 'index.html': '첫 화면' }, Y = { navigate: '새로 엶', reload: '새로 고침', back_forward: '뒤로' }, p2 = n => String(n).padStart(2, '0');
+    $('bkRe').innerHTML = '화면이 열린 기록(끊긴 까닭을 찾는 데 써요)<br>' + REOPEN.list().slice(-10).reverse().map(x => { const d = new Date(x.t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ' ' + (N[x.p] || '') + ' · ' + (Y[x.y] || '') + (x.d ? ' · 브라우저가 닫았던 화면' : '') + (x.r ? ' · 하던 것 있음(' + (N[x.r] || '') + ')' : '') + (x.g ? ' → 이어서 엶' : ''); }).join('<br>');
     $('bkFs').textContent = '(참고: 이 브라우저의 「파일 하나에 덮어쓰기」 기능 — ' + ('showSaveFilePicker' in window ? '있음' : '없음') + ')';
   } };
 })();
 (async () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* 12-28 하던 것이 30분 안에 있었는데 앱이 이 첫 화면부터 새로 열렸으면(블루투스 키보드가 붙거나 떨어질 때 등) 하던 앱으로 바로 이어 감.
+     앱에서 「뒤로」나 링크로 나온 것·QR·이 화면의 새로 고침은 그대로 첫 화면. */
+  const run = REOPEN.live(30), go = !!run && AUTH.has() && !location.hash && REOPEN.type() === 'navigate' && !document.referrer.startsWith(location.origin + '/');
+  REOPEN.log(go); if (go) { location.href = run.page; return; }
   const gate = document.getElementById('gate'), key = await AUTH.key(gate);
   if (key) { gate.hidden = true; document.getElementById('apps').hidden = false; BK.show(); }
   if (key || AUTH.has()) INST.show();
