@@ -162,7 +162,7 @@ const REOPEN = (() => {
   if (!window.DecompressionStream) { m.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.' + home; return; }
   m.textContent = '불러오는 중…';
   try {
-    const r = await fetch('story.bin', { cache: 'no-cache' });
+    const r = await fetch('story.bin', { cache: 'no-cache', headers: { 'X-Study-Keep': '1' } });      /* 표시 = 이 여는 쪽은 아래에서 옛 저장본을 거를 줄 앎. 도우미는 이 표시가 있을 때만 서버 고장 때 앱 저장본을 줌(12-28) */
     if (!r.ok) throw new Error('파일을 받지 못했어요 (' + r.status + ')');
     const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
     for (;;) { const x = await rd.read(); if (x.done) break; parts.push(x.value); got += x.value.length; if (total > 200000) m.textContent = '불러오는 중… ' + Math.min(99, Math.round(100 * got / total)) + '%'; }
@@ -172,6 +172,7 @@ const REOPEN = (() => {
     const html = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     /* 이 기기에서 이미 새 판으로 공부했는데 기기에 저장된 옛 판이 열리려 하면(새 판을 저장하지 못한 채 인터넷이 끊긴 때) 멈춤 — 옛 판이 새 기록을 덮어쓰지 않게 */
     const VK = 'studyAppVer_v1', ver = +(html.slice(-60).match(/<!--study-build (\d+)-->/) || [0, 0])[1]; let seen = {}; try { seen = JSON.parse(localStorage.getItem(VK) || '{}') || {}; } catch (e) {}
+    if (r.headers.get('X-Study-Saved') && ver < ({ sentence: 202612280924 }['story'] || 1)) throw new Error('파일을 받지 못했어요 (' + r.headers.get('X-Study-Saved') + ')');      /* 서버 고장 때 저장본을 열더라도, 다른 창의 새 기록을 지킬 줄 모르는 옛 판(판 표시 없음)과, 섞어 보는 모의시험 기록을 모르는 문장 v2.16까지는 열지 않음(12-28) */
     const newer = !ver && /"run":/.test(localStorage.getItem({ sentence: 'soheeSentence_v1', vocab: 'soheeVocab_v1' }['story'] || '') || '');      /* 판 번호를 못 적었어도, 새 모양 기록이 있으면 표시 없는 옛 판은 열지 않음 */
     if (newer || ver < (+seen['story'] || 0)) { m.innerHTML = '새 판이 이 기기에 아직 저장되지 않았어요.<br>인터넷에 연결한 뒤 다시 열어 주세요.<br><button class="btn" onclick="location.reload()">다시 열기</button>' + home; return; }
     try { seen['story'] = ver; localStorage.setItem(VK, JSON.stringify(seen)); } catch (e) {}
