@@ -1,4 +1,4 @@
-/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612280924 */
+/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612281329 */
 const CACHE = 'study-v1', DOOR = new URL('door.bin', self.registration.scope).href;
 /* 설치할 때 첫 화면과 여는 쪽을 미리 저장(12-28) — QR로 처음 연 화면은 이 도우미보다 먼저 열려서 저장되지 않았음. 앱 파일(.bin, 몇 MB)은 그 앱을 열 때 저장 */
 const PRE = ['', 'index.html', 'sentence.html', 'vocab.html', 'story.html', 'manifest.webmanifest', 'icon-192.png', 'check.bin'];
