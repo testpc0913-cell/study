@@ -1,4 +1,0 @@
-Speech scoring files
-
-- ear_enc.bin, ear_dec1.bin, ear_dec2.bin: Whisper tiny.en by OpenAI (MIT), ONNX conversion onnx-community/whisper-tiny.en (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0). Changes: the encoder position table is sliced to the input length; the decoder file is split in two.
-- ear_ort.js, ear_mjs.js, ear_wasm.bin: onnxruntime-web 1.31.1, Copyright (c) Microsoft Corporation, MIT License (https://github.com/microsoft/onnxruntime/blob/main/LICENSE).
