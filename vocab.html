@@ -142,7 +142,7 @@ const STUDYFILE = (() => {
 /* 화면이 다시 열린 기록(12-28 사용자 「블루투스를 연결하고 해제할때 실제로 끈겨.」) — 언제·어느 쪽이·어떻게 열렸고 하던 것이 있었는지 마지막 30번만
    이 기기에 적어 첫 화면 「기록 보관·되살리기」 맨 아래에 보여 준다. 기록 파일에는 안 들어가고 밖으로 보내지 않는다. */
 const REOPEN = (() => {
-  const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html'], ['soheeTalkRun_v1', 'talk.html']];
+  const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html'], ['soheeTalkRun_v1', 'talk.html']].filter(x => !["sentence", "story"].includes(x[1].replace('.html', '')));      /* 뺀 앱으로는 보내지 않음(12-30) */
   const js = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const type = () => { try { return performance.getEntriesByType('navigation')[0].type; } catch (e) { return ''; } };
   const live = min => RUNS.map(([k, page]) => { const o = js(k); return { page, at: o && +o.at || 0 }; }).filter(x => x.at && Date.now() - x.at < min * 60e3 && x.at < Date.now() + 60e3).sort((a, b) => b.at - a.at)[0] || null;
