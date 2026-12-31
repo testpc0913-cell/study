@@ -1,7 +1,7 @@
-/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612302351 */
+/* 공부앱 캐시 — 인터넷이 되면 늘 새로 받고(바뀐 게 없으면 304 로 가볍게), 안 되면 저장해 둔 것으로 엶. 판 202612311603 */
 const CACHE = 'study-v1', DOOR = new URL('door.bin', self.registration.scope).href;
 /* 설치할 때 첫 화면과 여는 쪽을 미리 저장(12-28) — QR로 처음 연 화면은 이 도우미보다 먼저 열려서 저장되지 않았음. 앱 파일(.bin, 몇 MB)은 그 앱을 열 때 저장 */
-const PRE = ['', 'index.html', 'sentence.html', 'vocab.html', 'story.html', 'talk.html', 'manifest.webmanifest', 'icon-192.png', 'check.bin'];
+const PRE = ['', 'index.html', 'sentence.html', 'vocab.html', 'story.html', 'talk.html', 'math.html', 'manifest.webmanifest', 'icon-192.png', 'check.bin'];
 self.addEventListener('install', e => {      /* 12-30 skipWaiting 을 뺌 — 쓰는 도중에 도우미를 바꾸면 옛 도우미가 일을 놓지 않아 그 창에서 다른 화면이 안 열리는 일이 있었음(바쁜 PC에서 70번 중 9번, 닫았다 열면 풀림). 이제 앱을 닫았다 열 때 바뀜. 인터넷이 되면 늘 새로 받으므로 새 판이 보이는 때는 같음 */
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);

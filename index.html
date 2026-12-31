@@ -28,6 +28,7 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 <div id="apps" hidden>
 <a class="b" href="vocab.html">🔤 영단어 카드<small>750단어 · 처음 열 때 약 8MB를 받아요</small></a>
 <a class="b" href="talk.html">💬 회화 단어장<small>영어 이야기 11편의 단어 · 바뀐 말 · 묶음 말, 이야기마다 골라서</small></a>
+<a class="b" href="math.html">🔢 수학<small>시험판 · 문제 파일을 넣어서 풀어요</small></a>
 </div>
 <details id="bk" hidden><summary>🗂 기록 보관·되살리기</summary>
 <p id="bkLast" class="mut"></p>
@@ -39,7 +40,7 @@ a.b small{display:block;font-size:15px;font-weight:400;color:#777;margin-top:6px
 <p id="bkRe" class="mut"></p>
 </details>
 <p class="mut">공부 기록은 이 기기 안(이 브라우저가 맡아 두는 칸)에 저장되고, 공부를 마칠 때 하루 한 번 「다운로드」 폴더에도 기록 파일로 남아요. 인터넷에는 올라가지 않아요. 브라우저에서 「쿠키 및 사이트 데이터」를 지우면 브라우저 안 기록은 지워지니, 그때는 「기록 보관·되살리기」에서 파일로 되살리세요. 한 번 열어 본 앱은 인터넷이 없어도 열려요.</p>
-<p class="mut">판 202612302351</p>
+<p class="mut">판 202612311603</p>
 </main>
 <script>
 
@@ -94,7 +95,7 @@ const AUTH = (() => {
    웹 페이지는 기기 파일에 혼자 쓸 수 없어 내려받기로만 남긴다(같은 이름이면 크롬이 다시 받을지 물어서 이름에 초까지 넣음).
    파일에 열쇠(study-k2·study-key-v1)는 넣지 않는다. */
 const STUDYFILE = (() => {
-  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1', 'soheeStory_v1', 'soheeTalk_v1'], RUN = { soheeSentence_v1: 'soheeSentenceRun_v1', soheeVocab_v1: 'soheeVocabRun_v1', soheeTalk_v1: 'soheeTalkRun_v1' }, SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
+  const KEYS = ['soheeSentence_v1', 'soheeVocab_v1', 'soheeStory_v1', 'soheeTalk_v1', 'soheeMath_v1'], RUN = { soheeMath_v1: 'soheeMathRun_v1', soheeSentence_v1: 'soheeSentenceRun_v1', soheeVocab_v1: 'soheeVocabRun_v1', soheeTalk_v1: 'soheeTalkRun_v1' }, SK = 'studyAutoFile_v1', UK = 'studyRestoreUndo_v1', TYPE = 'sohee-study-backup';
   const p2 = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const hm = d => ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
@@ -127,8 +128,8 @@ const STUDYFILE = (() => {
     } catch (e) {}
   }
   function watch(app) {      /* 앱 화면: 「끝」 화면이 새로 그려지면 그 앱은 하루 한 번 저장 */
-    const seen = new WeakSet(), SEL = app === 'vocab' || app === 'talk' ? '#card .done' : app === 'story' ? '#v-home #back' : '#v-prac .good, #v-mock .score';      /* 영어 동화: 「공부 고르기」 단추는 끝 화면에만 있음 */
-    const isEnd = el => app === 'vocab' || app === 'talk' || app === 'story' || el.classList.contains('score') || el.textContent.indexOf('오늘 연습 끝') >= 0;
+    const seen = new WeakSet(), SEL = app === 'vocab' || app === 'talk' || app === 'math' ? '#card .done' : app === 'story' ? '#v-home #back' : '#v-prac .good, #v-mock .score';      /* 영어 동화: 「공부 고르기」 단추는 끝 화면에만 있음 */
+    const isEnd = el => app === 'vocab' || app === 'talk' || app === 'story' || app === 'math' || el.classList.contains('score') || el.textContent.indexOf('오늘 연습 끝') >= 0;
     const check = () => {
       let hit = false;
       document.querySelectorAll(SEL).forEach(el => { if (!seen.has(el)) { seen.add(el); if (isEnd(el)) hit = true; } });
@@ -145,7 +146,7 @@ const STUDYFILE = (() => {
     let o = null; try { o = JSON.parse(text); } catch (e) {}
     if (!o || o.type !== TYPE || !o.data || typeof o.data !== 'object') throw new Error('이 파일은 「공부」 기록 파일이 아니에요.');
     const data = {}; let n = 0;
-    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), APP = { soheeSentence_v1: 'soheeSentence', soheeStory_v1: 'soheeStory', soheeTalk_v1: 'soheeTalk' };
+    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), APP = { soheeSentence_v1: 'soheeSentence', soheeStory_v1: 'soheeStory', soheeTalk_v1: 'soheeTalk', soheeMath_v1: 'soheeMath' };
     KEYS.forEach(k => { const v = o.data[k]; if (typeof v === 'string' && v) { let x = null; try { x = JSON.parse(v); } catch (e) {} if (!ob(x) || x.app !== APP[k] || (k !== 'soheeStory_v1' && !ob(x.cards))) throw new Error('파일 안의 기록이 망가져 있어요.'); data[k] = v; n++; } });
     const run = {}; Object.keys(RUN).forEach(k => { const v = ob(o.run) && k in data ? o.run[k] : null; if (typeof v === 'string') { try { if (ob(JSON.parse(v))) run[k] = v; } catch (e) {} } });
     if (!n) throw new Error('파일 안에 공부 기록이 없어요.');
@@ -178,7 +179,7 @@ const STUDYFILE = (() => {
 /* 화면이 다시 열린 기록(12-28 사용자 「블루투스를 연결하고 해제할때 실제로 끈겨.」) — 언제·어느 쪽이·어떻게 열렸고 하던 것이 있었는지 마지막 30번만
    이 기기에 적어 첫 화면 「기록 보관·되살리기」 맨 아래에 보여 준다. 기록 파일에는 안 들어가고 밖으로 보내지 않는다. */
 const REOPEN = (() => {
-  const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html'], ['soheeTalkRun_v1', 'talk.html']].filter(x => !["sentence", "story"].includes(x[1].replace('.html', '')));      /* 뺀 앱으로는 보내지 않음(12-30) */
+  const LK = 'studyReopen_v1', RUNS = [['soheeSentenceRun_v1', 'sentence.html'], ['soheeVocabRun_v1', 'vocab.html'], ['soheeTalkRun_v1', 'talk.html'], ['soheeMathRun_v1', 'math.html']].filter(x => !["sentence", "story"].includes(x[1].replace('.html', '')));      /* 뺀 앱으로는 보내지 않음(12-30) */
   const js = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const type = () => { try { return performance.getEntriesByType('navigation')[0].type; } catch (e) { return ''; } };
   const live = min => RUNS.map(([k, page]) => { const o = js(k); return { page, at: o && +o.at || 0 }; }).filter(x => x.at && Date.now() - x.at < min * 60e3 && x.at < Date.now() + 60e3).sort((a, b) => b.at - a.at)[0] || null;
@@ -233,7 +234,7 @@ const BK = (() => {
   undo.onclick = () => { if (!confirm('되살리기 전 기록으로 되돌릴까요?')) return; const r = STUDYFILE.undo(); msg.textContent = r === 'ok' ? '↩ 되돌렸어요.' : r ? '⚠️ 저장 공간이 모자라 되돌리지 못했어요. 맡겨 둔 기록은 그대로 있어요.' : '되돌릴 기록이 없어요.'; paint(); };
   return { show: () => {
     box.hidden = false; paint();
-    const N = { 'sentence.html': '문장', 'vocab.html': '영단어', 'story.html': '동화', 'talk.html': '회화 단어장', 'index.html': '첫 화면' }, Y = { navigate: '새로 엶', reload: '새로 고침', back_forward: '뒤로' }, p2 = n => String(n).padStart(2, '0');
+    const N = { 'sentence.html': '문장', 'vocab.html': '영단어', 'story.html': '동화', 'talk.html': '회화 단어장', 'math.html': '수학', 'index.html': '첫 화면' }, Y = { navigate: '새로 엶', reload: '새로 고침', back_forward: '뒤로' }, p2 = n => String(n).padStart(2, '0');
     $('bkRe').innerHTML = '화면이 열린 기록(끊긴 까닭을 찾는 데 써요)<br>' + REOPEN.list().slice(-10).reverse().map(x => { const d = new Date(x.t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ' ' + (N[x.p] || '') + ' · ' + (Y[x.y] || '') + (x.d ? ' · 브라우저가 닫았던 화면' : '') + (x.r ? ' · 하던 것 있음(' + (N[x.r] || '') + ')' : '') + (x.g ? ' → 하던 앱으로 보냄' : '') + (x.k ? ' → 하던 문제부터 이어짐' : ''); }).join('<br>');
     $('bkFs').textContent = '(참고: 이 브라우저의 「파일 하나에 덮어쓰기」 기능 — ' + ('showSaveFilePicker' in window ? '있음' : '없음') + ')';
   } };
