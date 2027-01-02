@@ -160,6 +160,27 @@ const REOPEN = (() => {
   const key = await AUTH.key(m);
   if (!key) return;
   if (!window.DecompressionStream) { m.innerHTML = '이 브라우저에서는 열 수 없어요.<br>크롬이나 삼성 인터넷 최신판으로 열어 주세요.' + home; return; }
+  /* 잠긴 문제 묶음(2027-01-02) — 앱에는 「목록 받기·하나 받기」만 넘기고 열쇠는 넘기지 않음. 30초 동안 한 글자도 안 오면 그만둠 */
+  window.STUDY_BOOKS = (() => {
+    const grab = async name => {
+      const c = new AbortController(); let t = 0; const tick = () => { clearTimeout(t); t = setTimeout(() => c.abort(), 30000); }; tick();
+      try {
+        const r = await fetch(name, { cache: 'no-store', signal: c.signal }); if (!r.ok) throw new Error('파일을 받지 못했어요 (' + r.status + ')');
+        const rd = r.body.getReader(), parts = []; for (;;) { const x = await rd.read(); if (x.done) break; tick(); parts.push(x.value); }
+        const pt = await AUTH.open(new Uint8Array(await new Blob(parts).arrayBuffer()), key);
+        return await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      } finally { clearTimeout(t); }
+    }, text = b => new TextDecoder().decode(b);
+    return {
+      list: async () => JSON.parse(text(await grab('mb00.bin'))).books,
+      get: async x => {
+        if (!/^mb\d\d\.bin$/.test(x.file)) throw new Error('파일 이름이 이상해요.');
+        const b = await grab(x.file), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(n => n.toString(16).padStart(2, '0')).join('');
+        if (h !== x.sha) throw new Error('목록과 다른 파일이 왔어요.');      /* 새 판을 올린 직후 옛 파일이 오는 때 — 다음에 다시 받음 */
+        return text(b);
+      }
+    };
+  })();
   m.textContent = '불러오는 중…';
   try {
     const r = await fetch('math.bin', { cache: 'no-cache', headers: { 'X-Study-Keep': '1' } });      /* 표시 = 이 여는 쪽은 아래에서 옛 저장본을 거를 줄 앎. 도우미는 이 표시가 있을 때만 서버 고장 때 앱 저장본을 줌(12-28) */
