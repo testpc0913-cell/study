@@ -153,6 +153,17 @@ const REOPEN = (() => {
   return { live, list, log, type, done };
 })();
 
+/* 「← 공부 첫 화면」(2027-01-02 사용자 「여기에서 다시 영어 단어로 넘어가려면 뒤로 가야하는데? 어떻게 하지?」·「영단어에서도 수학으로 넘어가려고 할때 초기 목록으로 가는게 없나?」)
+   앱(.bin)은 안 고치고 여는 쪽이 앱을 연 뒤 본문 위에 둠. 고르는 화면에서만 보이고 문제를 푸는 동안·푼 문제·한눈에 보기에서는 숨김. 방문 기록을 더 쌓지 않음(replace) */
+function toStudy(app) {
+  const main = document.querySelector('main'); if (!main || !['vocab', 'talk', 'math'].includes(app)) return;
+  const d = document.createElement('div'), b = document.createElement('a'); d.id = 'toStudy'; b.href = './'; b.textContent = '← 공부 첫 화면';
+  d.style.cssText = 'box-sizing:border-box;max-width:' + getComputedStyle(main).maxWidth + ';margin:0 auto;padding:12px 16px 0';
+  b.style.cssText = 'display:inline-block;padding:9px 16px;border:2px solid #c9d6e8;border-radius:12px;background:#fff;color:#1d2530;font-size:17px;font-weight:700;line-height:1.4;text-decoration:none';
+  b.onclick = e => { e.preventDefault(); location.replace('./'); }; d.append(b); main.before(d);
+  const see = () => { d.hidden = !document.querySelector(app === 'math' ? '#app > #list' : '#home.on,#test.on,#list.on,#how.on'); }, o = new MutationObserver(see);
+  o.observe(main, { childList: true }); document.querySelectorAll('.sec').forEach(x => o.observe(x, { attributes: true, attributeFilter: ['class'] })); see();
+}
 (async () => {
   const m = document.getElementById('m'), home = '<br><a href="./">처음 화면으로</a>';
   REOPEN.log(false);
@@ -199,6 +210,7 @@ const REOPEN = (() => {
     try { seen['math'] = ver; localStorage.setItem(VK, JSON.stringify(seen)); } catch (e) {}
     document.open(); document.write(html); document.close();
     try { STUDYFILE.watch('math'); } catch (e) {}      /* 12-13 자동 기록 파일 — 앱 「끝」 화면 지켜보기 */
+    try { toStudy('math'); } catch (e) {}
   } catch (e) {
     if (e && e.name === 'OperationError') { AUTH.forget(); m.innerHTML = '열쇠가 바뀌었어요.<br>다시 열어 보고, 안 되면 엄마나 아빠에게 말해 주세요.<br><button class="btn" onclick="location.reload()">다시 열기</button>'; }
     else m.innerHTML = '열지 못했어요.<br>' + String((e && e.message) || e) + '<br><button class="btn" onclick="location.reload()">다시 해 보기</button>' + home;
